@@ -10,7 +10,7 @@ class SessionManager(context: Context) {
 
     private val lockedBaseUrl: String
         get() {
-            val raw = BuildConfig.API_BASE_URL.trim().ifEmpty { "https://sg38.enzonic.com/" }
+            val raw = BuildConfig.API_BASE_URL.trim().ifEmpty { "http://sg38.enzonic.com:25518/" }
             return if (raw.endsWith("/")) raw else "$raw/"
         }
 
