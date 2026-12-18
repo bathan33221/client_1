@@ -42,6 +42,21 @@ class SessionManager(context: Context) {
             }
         }
 
+    var skippedVersionCode: Int
+        get() = prefs.getInt(KEY_SKIPPED_VERSION, 0)
+        set(value) {
+            prefs.edit().putInt(KEY_SKIPPED_VERSION, value).apply()
+        }
+
+    fun shouldCheckForUpdate(minIntervalMs: Long = 6 * 60 * 60 * 1000L): Boolean {
+        val lastCheck = prefs.getLong(KEY_LAST_UPDATE_CHECK, 0L)
+        return (System.currentTimeMillis() - lastCheck) >= minIntervalMs
+    }
+
+    fun markUpdateChecked(timestampMs: Long = System.currentTimeMillis()) {
+        prefs.edit().putLong(KEY_LAST_UPDATE_CHECK, timestampMs).apply()
+    }
+
     fun clearSession() {
         prefs.edit()
             .remove(KEY_TOKEN)
@@ -52,5 +67,7 @@ class SessionManager(context: Context) {
     companion object {
         private const val KEY_BASE_URL = "base_url"
         private const val KEY_TOKEN = "auth_token"
+        private const val KEY_SKIPPED_VERSION = "skipped_version_code"
+        private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
     }
 }
