@@ -1,6 +1,8 @@
-name: Build Gujjar Business APK
+name: Build & Release Gujjar Business APK
 
 on:
+  push:
+    branches: [ main, master ]
   workflow_dispatch:
     inputs:
       app_name:
@@ -8,49 +10,92 @@ on:
         required: false
         default: "Gujjar Business"
       api_base_url:
-        description: "Client Enzonic Server URL (https://...enzonic.com)"
+        description: "Client_1 Enzonic Server URL (must end with /)"
         required: false
-        default: "https://your-client-server.enzonic.com"
-  push:
-    branches:
-      - main
+        default: "https://your-client-1-server.enzonic.com/"
+
+permissions:
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
-          java-version: "17"
-          distribution: "temurin"
+          java-version: '17'
+          distribution: 'temurin'
 
-      - name: Configure Android SDK path
+      - name: Restore Persistent Client_1 Signing Keystore
+        id: cache-keystore
+        uses: actions/cache@v4
+        with:
+          path: app/client1.jks
+          key: gujjar-business-signing-keystore-v1
+
+      - name: Generate Signing Keystore (First Run Only)
+        if: steps.cache-keystore.outputs.cache-hit != 'true'
         run: |
-          if [ -n "${ANDROID_HOME:-}" ]; then
-            echo "sdk.dir=${ANDROID_HOME}" > local.properties
-          elif [ -n "${ANDROID_SDK_ROOT:-}" ]; then
-            echo "sdk.dir=${ANDROID_SDK_ROOT}" > local.properties
-          fi
-          chmod +x gradlew || true
+          keytool -genkeypair -v \
+            -keystore app/client1.jks \
+            -alias client1_release \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass client1_7071084703 \
+            -keypass client1_7071084703 \
+            -dname "CN=Gujjar Business, OU=Enterprise, O=Client1, L=Peshawar, ST=KP, C=PK"
 
-      - name: Build Client APK
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Signed Release APK
         env:
-          APP_NAME_VAL: ${{ inputs.app_name || vars.CLIENT_APP_NAME || 'Gujjar Business' }}
-          API_URL_VAL: ${{ inputs.api_base_url || vars.CLIENT_API_BASE_URL || 'https://your-client-server.enzonic.com' }}
+          CLIENT_APP_NAME_VAL: ${{ inputs.app_name || vars.CLIENT_APP_NAME || 'Gujjar Business' }}
+          CLIENT_API_URL_VAL: ${{ inputs.api_base_url || vars.CLIENT_API_BASE_URL || 'https://your-client-1-server.enzonic.com/' }}
         run: |
-          ./gradlew assembleDebug \
-            -PCLIENT_APP_NAME="$APP_NAME_VAL" \
-            -PCLIENT_API_BASE_URL="$API_URL_VAL" \
-            --console=plain
+          NORMALIZED_URL="${CLIENT_API_URL_VAL%/}/"
+          gradle assembleRelease --no-daemon \
+            -PCLIENT_APP_NAME="$CLIENT_APP_NAME_VAL" \
+            -PCLIENT_API_BASE_URL="$NORMALIZED_URL"
 
-      - name: Upload APK Artifact
-        if: always()
+      - name: Extract Version & Checksum Metadata
+        id: meta
+        run: |
+          VNAME=$(grep 'versionName' app/build.gradle.kts | head -n1 | cut -d'"' -f2)
+          VCODE=$(grep 'versionCode' app/build.gradle.kts | head -n1 | tr -dc '0-9')
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          OUT_APK="Gujjar-Business-v${VNAME}.apk"
+          cp "$APK_PATH" "$OUT_APK"
+          APK_SIZE=$(stat -c%s "$OUT_APK")
+          APK_SHA256=$(sha256sum "$OUT_APK" | awk '{print $1}')
+          echo "vname=$VNAME" >> $GITHUB_OUTPUT
+          echo "vcode=$VCODE" >> $GITHUB_OUTPUT
+          echo "apk_size=$APK_SIZE" >> $GITHUB_OUTPUT
+          echo "apk_sha256=$APK_SHA256" >> $GITHUB_OUTPUT
+          echo "Built $OUT_APK | versionCode=$VCODE | size=$APK_SIZE bytes | sha256=$APK_SHA256"
+
+      - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Gujjar-Business-APK
-          path: app/build/outputs/apk/debug/*.apk
+          name: Gujjar-Business-v${{ steps.meta.outputs.vname }}
+          path: Gujjar-Business-v${{ steps.meta.outputs.vname }}.apk
+
+      - name: Publish Direct Download GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: client1-v${{ steps.meta.outputs.vname }}-b${{ steps.meta.outputs.vcode }}
+          name: Gujjar Business v${{ steps.meta.outputs.vname }} (Build ${{ steps.meta.outputs.vcode }})
+          body: |
+            Official signed Android APK release for Gujjar Business.
+            - **Version Name:** ${{ steps.meta.outputs.vname }}
+            - **Version Code:** ${{ steps.meta.outputs.vcode }}
+            - **File Size (Bytes):** ${{ steps.meta.outputs.apk_size }}
+            - **SHA-256 Checksum:** `${{ steps.meta.outputs.apk_sha256 }}`
+          files: Gujjar-Business-v${{ steps.meta.outputs.vname }}.apk
