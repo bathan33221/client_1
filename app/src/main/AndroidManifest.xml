@@ -12,7 +12,7 @@
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="SAFI Business"
+        android:label="Gujjar Business"
         android:supportsRtl="true"
         android:theme="@style/Theme.SAFIBusiness"
         android:usesCleartextTraffic="true">
