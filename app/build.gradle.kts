@@ -9,7 +9,7 @@ val clientAppName = (project.findProperty("CLIENT_APP_NAME") as? String)
 
 val clientApiUrl = (project.findProperty("CLIENT_API_BASE_URL") as? String)
     ?.takeIf { it.isNotBlank() }
-    ?: "https://your-client-1-server.enzonic.com/"
+    ?: "https://sg38.enzonic.com/"
 
 android {
     namespace = "com.safi.business"
