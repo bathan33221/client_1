@@ -69,8 +69,8 @@ class OtpListenerService : Service() {
         const val ACTION_SSE_CONNECTED = "com.safi.business.SSE_CONNECTED_EVENT"
         const val EXTRA_OTP_JSON = "otp_json"
 
-        private const val FG_CHANNEL_ID = "safi_bg_listener_channel"
-        private const val ALERT_CHANNEL_ID = "safi_live_otp_alerts_v2"
+        private const val FG_CHANNEL_ID = "gujjar_bg_listener_channel"
+        private const val ALERT_CHANNEL_ID = "gujjar_live_otp_alerts_v2"
         private const val FG_NOTIF_ID = 9091
         private val BACKOFF_DELAYS_MS = longArrayOf(2_000L, 5_000L, 15_000L, 30_000L)
 
@@ -199,7 +199,7 @@ class OtpListenerService : Service() {
 
             val fgChannel = NotificationChannel(
                 FG_CHANNEL_ID,
-                "SAFI Live OTP Background Connection",
+                "GUJJAR Live OTP Background Connection",
                 NotificationManager.IMPORTANCE_MIN
             ).apply {
                 description = "Keeps live OTP alerts active even when app is closed"
@@ -232,7 +232,7 @@ class OtpListenerService : Service() {
         )
         return NotificationCompat.Builder(this, FG_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_email)
-            .setContentTitle("SAFI Live OTP Active")
+            .setContentTitle("GUJJAR Live OTP Active")
             .setContentText("Listening for incoming OTPs in background")
             .setContentIntent(pi)
             .setOngoing(true)
@@ -245,7 +245,7 @@ class OtpListenerService : Service() {
         streamJob?.cancel()
         streamJob = serviceScope.launch {
             val gson = Gson()
-            val prefs = getSharedPreferences("safi_otp_dedup", Context.MODE_PRIVATE)
+            val prefs = getSharedPreferences("gujjar_otp_dedup", Context.MODE_PRIVATE)
             val client = OkHttpClient.Builder()
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(0, TimeUnit.MILLISECONDS)
