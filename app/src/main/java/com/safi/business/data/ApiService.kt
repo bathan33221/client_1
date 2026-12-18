@@ -77,7 +77,6 @@ interface SafiApi {
     @GET("api/inventory")
     suspend fun getInventory(): InventoryResponse
 
-    // Master Admin Endpoints
     @GET("api/admin/overview")
     suspend fun getAdminOverview(): AdminOverviewResponse
 
@@ -114,7 +113,7 @@ interface SafiApi {
 
 object ApiClient {
     fun resolveBaseUrl(session: SessionManager): String {
-        val raw = session.baseUrl.trim().ifEmpty { BuildConfig.API_BASE_URL }
+        val raw = BuildConfig.API_BASE_URL.trim().ifEmpty { session.baseUrl.trim() }
         return if (raw.endsWith("/")) raw else "$raw/"
     }
 
