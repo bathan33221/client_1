@@ -23,7 +23,7 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
-        resValue("string", "app_name", clientAppName)
+        resValue("string", "app_name", Gujjar Business)
         buildConfigField("String", "API_BASE_URL", "\"$clientApiUrl\"")
     }
 
