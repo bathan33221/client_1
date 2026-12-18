@@ -12,7 +12,7 @@ on:
       api_base_url:
         description: "Client_1 Enzonic Server URL (must end with /)"
         required: false
-        default: "https://sg38.enzonic.com/"
+        default: "http://sg38.enzonic.com:25518/"
 
 permissions:
   contents: write
@@ -58,7 +58,7 @@ jobs:
       - name: Build Signed Release APK
         env:
           CLIENT_APP_NAME_VAL: ${{ inputs.app_name || vars.CLIENT_APP_NAME || 'Gujjar Business' }}
-          CLIENT_API_URL_VAL: ${{ inputs.api_base_url || vars.CLIENT_API_BASE_URL || 'https://sg38.enzonic.com/' }}
+          CLIENT_API_URL_VAL: ${{ inputs.api_base_url || vars.CLIENT_API_BASE_URL || 'http://sg38.enzonic.com:25518/' }}
         run: |
           NORMALIZED_URL="${CLIENT_API_URL_VAL%/}/"
           gradle assembleRelease --no-daemon \
