@@ -1,7 +1,6 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 val clientAppName = (project.findProperty("CLIENT_APP_NAME") as? String)
@@ -10,30 +9,43 @@ val clientAppName = (project.findProperty("CLIENT_APP_NAME") as? String)
 
 val clientApiUrl = (project.findProperty("CLIENT_API_BASE_URL") as? String)
     ?.takeIf { it.isNotBlank() }
-    ?: "https://your-client-server.enzonic.com"
+    ?: "https://your-client-1-server.enzonic.com/"
 
 android {
-    namespace = "com.safi.client1"
+    namespace = "com.safi.business"
     compileSdk = 34
 
     defaultConfig {
         applicationId = "com.safi.client1"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "2.1.0"
 
-        resValue("string", "app_name", Gujjar Business)
+        resValue("string", "app_name", clientAppName)
         buildConfigField("String", "API_BASE_URL", "\"$clientApiUrl\"")
+    }
+
+    signingConfigs {
+        create("release") {
+            val ks = file("client1.jks")
+            if (ks.exists()) {
+                storeFile = ks
+                storePassword = System.getenv("CLIENT1_KEYSTORE_PASS") ?: "client1_7071084703"
+                keyAlias = System.getenv("CLIENT1_KEY_ALIAS") ?: "client1_release"
+                keyPassword = System.getenv("CLIENT1_KEY_PASS") ?: "client1_7071084703"
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            signingConfig = if (file("client1.jks").exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
@@ -50,16 +62,24 @@ android {
         compose = true
         buildConfig = true
     }
+
+    composeOptions {
+        kotlinCompilerExtensionVersion = "1.5.14"
+    }
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.10.00")
-    implementation(composeBom)
     implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.3")
+    implementation("androidx.activity:activity-compose:1.9.0")
+
+    implementation(platform("androidx.compose:compose-bom:2024.06.00"))
     implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }
