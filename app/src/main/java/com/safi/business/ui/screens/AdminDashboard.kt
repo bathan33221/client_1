@@ -173,7 +173,7 @@ fun AdminDashboard(
         containerColor = colors.bgCanvas,
         topBar = {
             SafiTopBar(
-                title = "SAFI MASTER ADMIN",
+                title = "GUJJAR MASTER ADMIN",
                 subtitle = "Enterprise Control • v${BuildConfig.VERSION_NAME}",
                 subtitleColor = colors.gold,
                 indicatorColor = colors.gold,
