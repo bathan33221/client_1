@@ -1,10 +1,13 @@
 package com.safi.business.ui.screens
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.widget.Toast
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.rounded.AddLink
 import androidx.compose.material.icons.rounded.AssignmentReturn
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -72,6 +75,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -81,16 +85,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.google.gson.Gson
 import com.safi.business.BuildConfig
 import com.safi.business.data.ActiveSummaryResponse
 import com.safi.business.data.AdminAddInventoryRequest
@@ -109,6 +116,7 @@ import com.safi.business.data.PanelLinkRequestDto
 import com.safi.business.data.PublishUpdateRequest
 import com.safi.business.data.SafiApi
 import com.safi.business.data.SessionManager
+import com.safi.business.service.OtpListenerService
 import com.safi.business.ui.components.SafiCard
 import com.safi.business.ui.components.SafiConfirmDialog
 import com.safi.business.ui.components.SafiEmptyState
@@ -142,7 +150,7 @@ fun AdminDashboard(
     val api = remember(session.baseUrl, session.token) { ApiClient.build(session) }
     val context = LocalContext.current
 
-    // Verify admin authority with backend on entry; never trust local state alone
+    // Verify admin authority with backend on entry; start live OTP listener
     LaunchedEffect(session.token, session.baseUrl) {
         if (session.token.isNullOrBlank()) {
             onLogout()
@@ -155,10 +163,11 @@ fun AdminDashboard(
                 onLogout()
             } else {
                 roleVerified = true
+                OtpListenerService.start(context)
             }
         } catch (_: Exception) {
-            // Keep screen usable if temporarily offline while token exists; backend still enforces every admin API
             roleVerified = true
+            OtpListenerService.start(context)
         }
     }
 
@@ -212,7 +221,8 @@ fun AdminDashboard(
                 tonalElevation = 4.dp
             ) {
                 val navItems = listOf(
-                    Triple("Overview", Icons.Rounded.Dashboard, 0),
+                    Triple("Home", Icons.Rounded.Dashboard, 0),
+                    Triple("OTPs", Icons.Rounded.MarkEmailRead, 6),
                     Triple("Users", Icons.Rounded.Group, 1),
                     Triple("Links", Icons.Rounded.AddLink, 2),
                     Triple("Active", Icons.Rounded.VerifiedUser, 3),
@@ -220,9 +230,9 @@ fun AdminDashboard(
                     Triple("Catalog", Icons.Rounded.Inventory2, 5)
                 )
                 val navColors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = colors.gold,
-                    selectedTextColor = colors.gold,
-                    indicatorColor = colors.gold.copy(alpha = 0.15f),
+                    selectedIconColor = colors.emerald,
+                    selectedTextColor = colors.emerald,
+                    indicatorColor = colors.emerald.copy(alpha = 0.15f),
                     unselectedIconColor = colors.textSecondary,
                     unselectedTextColor = colors.textSecondary
                 )
@@ -233,8 +243,8 @@ fun AdminDashboard(
                             if (idx == 1) usersInitialFilter = 0
                             selectedTab = idx
                         },
-                        icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp)) },
-                        label = { Text(label, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(19.dp)) },
+                        label = { Text(label, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         colors = navColors
                     )
                 }
@@ -284,6 +294,10 @@ fun AdminDashboard(
                         api = api,
                         refreshKey = refreshTrigger
                     )
+                    6 -> AdminAllOtpsTab(
+                        api = api,
+                        refreshKey = refreshTrigger
+                    )
                 }
             }
         }
@@ -308,6 +322,203 @@ fun AdminDashboard(
             },
             onDismiss = { showExitConfirm = false }
         )
+    }
+}
+
+// ============================================================================
+// DEDICATED TAB: ALL CLIENTS LIVE OTPs (GLOBAL MONITOR)
+// ============================================================================
+
+@Composable
+private fun AdminAllOtpsTab(
+    api: SafiApi,
+    refreshKey: Int
+) {
+    val colors = SafiThemeTokens.colors
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val gson = remember { Gson() }
+
+    var otps by remember { mutableStateOf<List<OtpMessageDto>>(emptyList()) }
+    var search by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    fun load() {
+        loading = otps.isEmpty()
+        errorMessage = null
+        scope.launch {
+            try {
+                otps = api.getOtps().otps.distinctBy { it.id }
+            } catch (e: Exception) {
+                errorMessage = ApiClient.parseError(e)
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    LaunchedEffect(refreshKey) { load() }
+
+    // Real-time SSE broadcast listener so every new OTP appears immediately
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                val raw = intent?.getStringExtra(OtpListenerService.EXTRA_OTP_JSON) ?: return
+                try {
+                    val incoming = gson.fromJson(raw, OtpMessageDto::class.java)
+                    if (otps.none { it.id == incoming.id }) {
+                        otps = listOf(incoming) + otps
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+        val filter = IntentFilter(OtpListenerService.ACTION_NEW_OTP)
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose {
+            try {
+                context.unregisterReceiver(receiver)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    val filtered = remember(otps, search) {
+        if (search.isBlank()) otps
+        else {
+            val q = search.trim()
+            otps.filter {
+                it.phoneNumber.contains(q, ignoreCase = true) ||
+                    it.sender.contains(q, ignoreCase = true) ||
+                    it.otpCode.contains(q, ignoreCase = true) ||
+                    it.messageText.contains(q, ignoreCase = true)
+            }
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 8.dp, top = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "ALL CLIENTS LIVE OTPs (${otps.size})",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.emerald,
+                letterSpacing = 0.8.sp
+            )
+            IconButton(onClick = { load() }) {
+                Icon(Icons.Rounded.Refresh, contentDescription = "Refresh OTPs", tint = colors.textSecondary)
+            }
+        }
+
+        SafiSearchField(
+            query = search,
+            onQueryChange = { search = it },
+            placeholder = "Search number, sender, code or message...",
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+        )
+
+        if (!errorMessage.isNullOrBlank()) {
+            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                SafiErrorBanner(message = errorMessage!!, onRetry = { load() })
+            }
+        }
+
+        when {
+            loading -> {
+                SafiLoadingState(message = "Loading all client OTPs...", accent = colors.emerald)
+            }
+            filtered.isEmpty() -> {
+                SafiEmptyState(
+                    title = "No OTPs Yet",
+                    subtitle = "Incoming OTPs across all registered client panels will appear here instantly.",
+                    icon = Icons.Rounded.MarkEmailRead,
+                    actionText = "Refresh OTPs",
+                    onAction = { load() }
+                )
+            }
+            else -> {
+                LazyColumn(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(filtered, key = { it.id }) { item ->
+                        SafiCard(
+                            contentPadding = PaddingValues(14.dp),
+                            onClick = {
+                                val copyVal = item.otpCode.ifBlank { item.messageText }
+                                clipboard.setText(AnnotatedString(copyVal))
+                                Toast.makeText(context, "Copied: $copyVal", Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${item.sender} • ${item.phoneNumber}",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.cyan,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (item.otpCode.isNotBlank()) {
+                                    Spacer(Modifier.width(8.dp))
+                                    SafiStatusPill(text = item.otpCode, accent = colors.emerald)
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = item.messageText,
+                                color = colors.textPrimary,
+                                fontSize = 12.sp
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = item.receivedAt,
+                                    color = colors.textMuted,
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Icons.Rounded.ContentCopy,
+                                        contentDescription = "Copy",
+                                        tint = colors.emerald,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = "Tap to copy",
+                                        color = colors.emerald,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -337,9 +548,8 @@ private fun AdminOverviewTab(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var syncing by remember { mutableStateOf(false) }
 
-    // Global Return Bottom Sheet
     var showGlobalReturnSheet by remember { mutableStateOf(false) }
-    var globalReturnMode by remember { mutableIntStateOf(0) } // 0 = By Range, 1 = Return All
+    var globalReturnMode by remember { mutableIntStateOf(0) }
     var globalSummary by remember { mutableStateOf<ActiveSummaryResponse?>(null) }
     var globalSelectedRangeId by remember { mutableStateOf<Int?>(null) }
     var confirmGlobalReturn by remember { mutableStateOf(false) }
@@ -391,7 +601,6 @@ private fun AdminOverviewTab(
             }
         }
 
-        // System Connectivity & Lamix Gateway Card
         item {
             SafiCard(
                 borderColor = colors.gold.copy(alpha = 0.42f),
@@ -514,7 +723,6 @@ private fun AdminOverviewTab(
             }
         }
 
-        // Enterprise Statistics Grid (Strictly sourced from backend overview)
         if (overview != null) {
             val o = overview!!
             val totalUsers = o.pendingClients + o.approvedClients + o.suspendedClients
@@ -619,13 +827,15 @@ private fun AdminOverviewTab(
             }
         }
 
-        // Recent System OTP Activity (Real backend OTP traffic)
         item {
-            SafiCard(contentPadding = PaddingValues(16.dp)) {
+            SafiCard(
+                contentPadding = PaddingValues(16.dp),
+                onClick = { onNavigateTab(6) }
+            ) {
                 SafiSectionHeader(
                     title = "Recent System OTP Activity",
-                    badgeText = "${recentOtps.size} LATEST",
-                    badgeColor = colors.cyan
+                    badgeText = "VIEW ALL",
+                    badgeColor = colors.emerald
                 )
                 Spacer(Modifier.height(10.dp))
 
@@ -678,7 +888,6 @@ private fun AdminOverviewTab(
             }
         }
 
-        // Gateway Server Endpoint Configuration (Admin Exclusive)
         item {
             SafiCard(contentPadding = PaddingValues(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -885,19 +1094,16 @@ private fun AdminUsersManagementTab(
 
     var clients by remember { mutableStateOf<List<AdminClientDto>>(emptyList()) }
     var search by remember { mutableStateOf("") }
-    var statusFilter by remember { mutableIntStateOf(initialFilter) } // 0=All, 1=Pending, 2=Approved, 3=Suspended
+    var statusFilter by remember { mutableIntStateOf(initialFilter) }
     var loading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    // Client Details Bottom Sheet
     var inspectedClient by remember { mutableStateOf<AdminClientDto?>(null) }
 
-    // Custom Quota Dialog
     var limitTargetClient by remember { mutableStateOf<AdminClientDto?>(null) }
     var customLimitInput by remember { mutableStateOf("30") }
     var savingLimit by remember { mutableStateOf(false) }
 
-    // Destructive Action Confirmation Dialog (Suspend / Reject / Permanent Delete)
     var pendingConfirmAction by remember { mutableStateOf<Pair<AdminClientDto, String>?>(null) }
     var executingAction by remember { mutableStateOf(false) }
 
@@ -1070,7 +1276,6 @@ private fun AdminUsersManagementTab(
 
                             Spacer(Modifier.height(12.dp))
 
-                            // Context-Aware Action Row
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 when {
                                     !c.approved && !c.suspended -> {
@@ -1150,7 +1355,6 @@ private fun AdminUsersManagementTab(
         }
     }
 
-    // Detailed Client Profile & Controls Sheet
     if (inspectedClient != null) {
         val client = inspectedClient!!
         ModalBottomSheet(
@@ -1255,7 +1459,6 @@ private fun AdminUsersManagementTab(
         }
     }
 
-    // Custom Quota Dialog
     if (limitTargetClient != null) {
         val target = limitTargetClient!!
         AlertDialog(
@@ -1324,7 +1527,6 @@ private fun AdminUsersManagementTab(
         )
     }
 
-    // Confirmation Dialog for Suspend or Permanent Deletion
     if (pendingConfirmAction != null) {
         val (target, action) = pendingConfirmAction!!
         val isPermanent = action == "delete_permanent"
@@ -1549,9 +1751,9 @@ private fun AdminActiveNumbersTab(
     val haptic = LocalHapticFeedback.current
 
     var clientsWithActive by remember { mutableStateOf<List<AdminClientDto>>(emptyList()) }
-    var selectedClientId by remember { mutableStateOf<Long?>(null) } // null = All Clients
+    var selectedClientId by remember { mutableStateOf<Long?>(null) }
     var summary by remember { mutableStateOf<ActiveSummaryResponse?>(null) }
-    var selectedRangeFilter by remember { mutableStateOf<Int?>(null) } // null = All Ranges
+    var selectedRangeFilter by remember { mutableStateOf<Int?>(null) }
     var selectedNumbers by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(true) }
     var confirmReturnSelected by remember { mutableStateOf(false) }
@@ -1588,7 +1790,6 @@ private fun AdminActiveNumbersTab(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Client Scope Filter Chips
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1616,7 +1817,6 @@ private fun AdminActiveNumbersTab(
             }
         }
 
-        // Range Filter Chips
         val ranges = summary?.ranges.orEmpty()
         if (ranges.isNotEmpty()) {
             Row(
@@ -1652,7 +1852,6 @@ private fun AdminActiveNumbersTab(
             }
         }
 
-        // Bulk Action Bar
         if (visibleNums.isNotEmpty()) {
             SafiCard(
                 borderColor = colors.danger.copy(alpha = 0.35f),
@@ -1853,7 +2052,7 @@ private fun AdminTrashClientsTab(
     var loading by remember { mutableStateOf(true) }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
-    var confirmPermanentDelete by remember { mutableStateOf<Boolean?>(null) } // true=all, false=selectedIds
+    var confirmPermanentDelete by remember { mutableStateOf<Boolean?>(null) }
     var deleting by remember { mutableStateOf(false) }
 
     fun load() {
