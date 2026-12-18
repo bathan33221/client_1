@@ -194,7 +194,7 @@ fun AuthScreen(
                 Spacer(Modifier.height(14.dp))
 
                 Text(
-                    text = "SAFI BUSINESS",
+                    text = "GUJJAR BUSINESS",
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = colors.textPrimary,
