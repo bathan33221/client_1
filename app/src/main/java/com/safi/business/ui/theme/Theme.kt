@@ -78,7 +78,7 @@ object ThemePreferences {
 }
 
 // ============================================================================
-// ADAPTIVE SEMANTIC COLOR SYSTEM (ENTERPRISE LIGHT & DARK)
+// GUJJAR BUSINESS SIGNATURE PALETTE (RED + ROYAL BLUE + NAVY DARK / CRISP LIGHT)
 // ============================================================================
 
 @Immutable
@@ -87,9 +87,9 @@ data class SafiExtendedColors(
     val bgCard: Color,
     val bgElevated: Color,
     val borderSubtle: Color,
-    val emerald: Color,
+    val emerald: Color,          // Primary Brand Red (#E11D2E)
     val emeraldContainer: Color,
-    val cyan: Color,
+    val cyan: Color,             // Secondary Royal Blue (#1E40AF / #2563EB)
     val cyanContainer: Color,
     val gold: Color,
     val goldContainer: Color,
@@ -104,14 +104,14 @@ data class SafiExtendedColors(
 )
 
 private val LightExtendedColors = SafiExtendedColors(
-    bgCanvas = Color(0xFFF4F6FA),
+    bgCanvas = Color(0xFFF4F7FC),
     bgCard = Color(0xFFFFFFFF),
-    bgElevated = Color(0xFFEBF0F7),
-    borderSubtle = Color(0xFFD8E1EE),
-    emerald = Color(0xFF059669),
-    emeraldContainer = Color(0xFFD1FAE5),
-    cyan = Color(0xFF0284C7),
-    cyanContainer = Color(0xFFE0F2FE),
+    bgElevated = Color(0xFFEFF3FA),
+    borderSubtle = Color(0xFFD5DFEE),
+    emerald = Color(0xFFE11D2E),          // Brand Red
+    emeraldContainer = Color(0xFFFEE2E2),
+    cyan = Color(0xFF1E40AF),             // Brand Royal Blue
+    cyanContainer = Color(0xFFDBEAFE),
     gold = Color(0xFFD97706),
     goldContainer = Color(0xFFFEF3C7),
     danger = Color(0xFFDC2626),
@@ -125,14 +125,14 @@ private val LightExtendedColors = SafiExtendedColors(
 )
 
 private val DarkExtendedColors = SafiExtendedColors(
-    bgCanvas = Color(0xFF060A12),
-    bgCard = Color(0xFF0E1525),
-    bgElevated = Color(0xFF152036),
-    borderSubtle = Color(0xFF1E2D47),
-    emerald = Color(0xFF10B981),
-    emeraldContainer = Color(0xFF064E3B),
-    cyan = Color(0xFF06B6D4),
-    cyanContainer = Color(0xFF164E63),
+    bgCanvas = Color(0xFF0B132B),          // Deep Navy Canvas
+    bgCard = Color(0xFF151F38),            // Navy Slate Card
+    bgElevated = Color(0xFF1C2948),        // Elevated Navy Input / Tile
+    borderSubtle = Color(0xFF283A63),
+    emerald = Color(0xFFE11D2E),           // Brand Red
+    emeraldContainer = Color(0xFF4C0D16),
+    cyan = Color(0xFF2563EB),              // Brand Royal Blue
+    cyanContainer = Color(0xFF172554),
     gold = Color(0xFFF59E0B),
     goldContainer = Color(0xFF78350F),
     danger = Color(0xFFEF4444),
@@ -140,47 +140,47 @@ private val DarkExtendedColors = SafiExtendedColors(
     warning = Color(0xFFF59E0B),
     warningContainer = Color(0xFF78350F),
     textPrimary = Color(0xFFF8FAFC),
-    textSecondary = Color(0xFF94A3B8),
-    textMuted = Color(0xFF64748B),
+    textSecondary = Color(0xFFA5B4CE),
+    textMuted = Color(0xFF6E82A3),
     isDark = true
 )
 
 private val SafiLightColorScheme = lightColorScheme(
-    primary = Color(0xFF059669),
+    primary = Color(0xFFE11D2E),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFD1FAE5),
-    onPrimaryContainer = Color(0xFF064E3B),
-    secondary = Color(0xFF0284C7),
+    primaryContainer = Color(0xFFFEE2E2),
+    onPrimaryContainer = Color(0xFF7F1D1D),
+    secondary = Color(0xFF1E40AF),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE0F2FE),
-    onSecondaryContainer = Color(0xFF0C4A6E),
-    background = Color(0xFFF4F6FA),
+    secondaryContainer = Color(0xFFDBEAFE),
+    onSecondaryContainer = Color(0xFF1E3A8A),
+    background = Color(0xFFF4F7FC),
     onBackground = Color(0xFF0F172A),
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFFEBF0F7),
+    surfaceVariant = Color(0xFFEFF3FA),
     onSurfaceVariant = Color(0xFF475569),
-    outline = Color(0xFFD8E1EE),
+    outline = Color(0xFFD5DFEE),
     error = Color(0xFFDC2626),
     onError = Color(0xFFFFFFFF)
 )
 
 private val SafiDarkColorScheme = darkColorScheme(
-    primary = Color(0xFF10B981),
-    onPrimary = Color(0xFF021F17),
-    primaryContainer = Color(0xFF064E3B),
-    onPrimaryContainer = Color(0xFFD1FAE5),
-    secondary = Color(0xFF06B6D4),
-    onSecondary = Color(0xFF042F3A),
-    secondaryContainer = Color(0xFF164E63),
-    onSecondaryContainer = Color(0xFFCFFAFE),
-    background = Color(0xFF060A12),
+    primary = Color(0xFFE11D2E),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF4C0D16),
+    onPrimaryContainer = Color(0xFFFEE2E2),
+    secondary = Color(0xFF2563EB),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFF172554),
+    onSecondaryContainer = Color(0xFFDBEAFE),
+    background = Color(0xFF0B132B),
     onBackground = Color(0xFFF8FAFC),
-    surface = Color(0xFF0E1525),
+    surface = Color(0xFF151F38),
     onSurface = Color(0xFFF8FAFC),
-    surfaceVariant = Color(0xFF152036),
-    onSurfaceVariant = Color(0xFF94A3B8),
-    outline = Color(0xFF1E2D47),
+    surfaceVariant = Color(0xFF1C2948),
+    onSurfaceVariant = Color(0xFFA5B4CE),
+    outline = Color(0xFF283A63),
     error = Color(0xFFEF4444),
     onError = Color(0xFFFFFFFF)
 )
@@ -292,18 +292,18 @@ fun SafiTheme(
 // BACKWARD-COMPATIBLE CONSTANTS & HELPERS (PRESERVED FOR EXISTING SCREENS)
 // ============================================================================
 
-val ObsidianBg = Color(0xFF060A12)
-val SlateCard = Color(0xFF0E1525)
-val SlateElevated = Color(0xFF152036)
-val BorderStrokeDark = Color(0xFF1E2D47)
-val EmeraldPrimary = Color(0xFF10B981)
-val EmeraldDeep = Color(0xFF047857)
-val CyanAccent = Color(0xFF06B6D4)
+val ObsidianBg = Color(0xFF0B132B)
+val SlateCard = Color(0xFF151F38)
+val SlateElevated = Color(0xFF1C2948)
+val BorderStrokeDark = Color(0xFF283A63)
+val EmeraldPrimary = Color(0xFFE11D2E)
+val EmeraldDeep = Color(0xFF991B1B)
+val CyanAccent = Color(0xFF2563EB)
 val AdminGold = Color(0xFFF59E0B)
 val DangerRed = Color(0xFFEF4444)
 val WarningAmber = Color(0xFFF59E0B)
 val TextPrimary = Color(0xFFF8FAFC)
-val TextSecondary = Color(0xFF94A3B8)
+val TextSecondary = Color(0xFFA5B4CE)
 
 fun countryFlagForPrefix(prefix: String): String {
     val clean = prefix.filter { it.isDigit() }
