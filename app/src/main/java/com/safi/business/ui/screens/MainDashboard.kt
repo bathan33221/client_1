@@ -199,7 +199,7 @@ fun MainDashboard(
         containerColor = colors.bgCanvas,
         topBar = {
             SafiTopBar(
-                title = "SAFI BUSINESS",
+                title = "GUJJAR BUSINESS",
                 subtitle = if (me.panelUsername != null) "Panel: ${me.panelUsername}" else "Panel Not Linked",
                 subtitleColor = if (me.panelUsername != null) colors.emerald else colors.warning,
                 indicatorColor = if (me.panelUsername != null) colors.emerald else colors.warning,
@@ -713,7 +713,7 @@ private fun HomeOverviewTab(
 
         item {
             Text(
-                text = "SAFI Business Enterprise • v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                text = "GUJJAR BUSINESS Enterprise • v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
                 color = colors.textMuted,
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
