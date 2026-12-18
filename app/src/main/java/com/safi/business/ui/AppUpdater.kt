@@ -355,11 +355,11 @@ fun EnterpriseUpdateModal(
                 Spacer(Modifier.height(14.dp))
 
                 Text(
-                    text = "SAFI Business v${updateInfo.versionName}",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = colors.textPrimary
-                )
+    text = "Gujjar Business v${updateInfo.versionName}",
+    fontSize = 22.sp,
+    fontWeight = FontWeight.ExtraBold,
+    color = colors.textPrimary
+)
                 Text(
                     text = "Installed: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})  →  New Build ${updateInfo.versionCode}",
                     fontSize = 11.sp,
@@ -938,7 +938,7 @@ private fun verifyDownloadedApk(
 
     if (installedDigests.isNotEmpty() && archiveDigests.isNotEmpty()) {
         if (installedDigests.intersect(archiveDigests).isEmpty()) {
-            return false to "Security check failed: APK signing certificate does not match the installed SAFI Business app."
+            return false to "Security check failed: APK signing certificate does not match the installed Gujjar Business app."
         }
     }
 
