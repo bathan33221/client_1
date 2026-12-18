@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import com.safi.business.BuildConfig
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody
@@ -112,6 +113,11 @@ interface SafiApi {
 }
 
 object ApiClient {
+    fun resolveBaseUrl(session: SessionManager): String {
+        val raw = session.baseUrl.trim().ifEmpty { BuildConfig.API_BASE_URL }
+        return if (raw.endsWith("/")) raw else "$raw/"
+    }
+
     fun build(session: SessionManager): SafiApi {
         val okHttp = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
@@ -129,7 +135,7 @@ object ApiClient {
             .build()
 
         return Retrofit.Builder()
-            .baseUrl(session.baseUrl)
+            .baseUrl(resolveBaseUrl(session))
             .client(okHttp)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
